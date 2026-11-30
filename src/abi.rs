@@ -77,9 +77,8 @@ use crate::types::{
 ///   `ConfigProviderVTable`. Introduces the canonical
 ///   `StreamStartResult` return shape (later consolidated into
 ///   [`StreamHandle`] in v27) for
-///   stream-subscription setup. Generalises the original
-///   `WatchEventSinkRef` primitive into `EventSinkRef` (alias
-///   preserved for backward compat).
+///   stream-subscription setup. Generalises the watch-strategy
+///   event sink into `EventSinkRef`.
 /// - v12: adds `subscribe` + `watch_peers` +
 ///   `cancel_stream` slots to `ClusterBackendVTable`.
 /// - v13: adds `handle_streaming` + `cancel_stream`
@@ -844,23 +843,12 @@ pub struct IdentityProviderVTable {
 /// `StableAbi` derive does not cover function pointers that take
 /// raw pointers; `usize` is the StableAbi-friendly alias. The host
 /// casts `sink.ctx as *const HostBridge` inside its callback.
-///
-/// # History
-///
-/// Originally named `WatchEventSinkRef` and specific to
-/// `WatchStrategy`. Later generalised into the canonical
-/// streaming-FFI primitive and renamed to `EventSinkRef`;
-/// `WatchEventSinkRef` remains as a type alias so existing
-/// plugins compile unchanged.
 #[repr(C)]
 #[derive(StableAbi, Debug, Clone, Copy)]
 pub struct EventSinkRef {
     pub ctx: usize,
     pub callback: extern "C" fn(usize, RString),
 }
-
-/// Backward-compat alias. Prefer [`EventSinkRef`] in new code.
-pub type WatchEventSinkRef = EventSinkRef;
 
 /// Sink for high-volume binary streams. Parallel to [`EventSinkRef`]
 /// (which carries JSON-serialised text events) — exists so streaming
@@ -1161,7 +1149,7 @@ pub struct WatchStrategyVTable {
         handle: RPluginHandle,
         uri: RString,
         spec_json: RString,
-        sink: WatchEventSinkRef,
+        sink: EventSinkRef,
     ) -> StreamHandle,
     /// Cancel a running watch. Plugin tears down the connection
     /// identified by `cancel_token` — the cookie returned in the
@@ -1392,9 +1380,8 @@ pub struct MetricsSinkVTable {
 // ---------------------------------------------------------------------------
 //
 // JSON-over-FFI for the non-streaming surface. The `watch` slots below
-// reuse the `EventSinkRef` streaming primitive (originally built for
-// `WatchStrategy` as `WatchEventSinkRef`), with store-specific ownership
-// semantics.
+// reuse the `EventSinkRef` streaming primitive, with store-specific
+// ownership semantics.
 
 #[repr(C)]
 #[derive(StableAbi, Debug)]
